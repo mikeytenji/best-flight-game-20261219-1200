@@ -88,11 +88,12 @@ function groundColor(x, z, time) {
 function drawSky(ctx, state, time) {
   const hy = horizonY(state);
   const grad = ctx.createLinearGradient(0, 0, 0, Math.max(60, hy + 130));
-  grad.addColorStop(0, '#1d2a5e');
-  grad.addColorStop(0.38, '#4a4a8f');
-  grad.addColorStop(0.68, '#c65d7b');
-  grad.addColorStop(0.9, '#f59a52');
-  grad.addColorStop(1, '#ffd98a');
+  grad.addColorStop(0, '#10173f');
+  grad.addColorStop(0.3, '#33377e');
+  grad.addColorStop(0.55, '#7c4a9e');
+  grad.addColorStop(0.76, '#d95f7e');
+  grad.addColorStop(0.92, '#fb9a4e');
+  grad.addColorStop(1, '#ffe3a1');
   ctx.fillStyle = grad;
   ctx.fillRect(0, 0, W, H);
   // Sun sits in the west; it swings across the sky as you turn.
@@ -103,14 +104,25 @@ function drawSky(ctx, state, time) {
   if (Math.abs(rel) < 1.5) {
     const sx = W / 2 + Math.tan(rel) * F * 0.8;
     const sy = hy - 118 + state.pitch * 300;
-    const glow = ctx.createRadialGradient(sx, sy, 8, sx, sy, 430);
-    glow.addColorStop(0, 'rgba(255,236,180,0.95)');
-    glow.addColorStop(0.18, 'rgba(255,190,100,0.55)');
-    glow.addColorStop(1, 'rgba(255,150,80,0)');
+    const glow = ctx.createRadialGradient(sx, sy, 8, sx, sy, 560);
+    glow.addColorStop(0, 'rgba(255,240,190,0.98)');
+    glow.addColorStop(0.14, 'rgba(255,196,100,0.62)');
+    glow.addColorStop(0.45, 'rgba(255,140,90,0.22)');
+    glow.addColorStop(1, 'rgba(255,140,90,0)');
     ctx.fillStyle = glow;
-    ctx.fillRect(sx - 440, sy - 440, 880, 880);
-    ctx.fillStyle = '#fff3cf';
-    ctx.beginPath(); ctx.arc(sx, sy, 46, 0, Math.PI * 2); ctx.fill();
+    ctx.fillRect(sx - 570, sy - 570, 1140, 1140);
+    ctx.fillStyle = '#fff6d8';
+    ctx.beginPath(); ctx.arc(sx, sy, 54, 0, Math.PI * 2); ctx.fill();
+    ctx.strokeStyle = 'rgba(255,220,150,0.75)';
+    ctx.lineWidth = 5;
+    ctx.beginPath(); ctx.arc(sx, sy, 72, 0, Math.PI * 2); ctx.stroke();
+    // Horizontal flare streak through the sun.
+    const flare = ctx.createLinearGradient(sx - 520, sy, sx + 520, sy);
+    flare.addColorStop(0, 'rgba(255,200,120,0)');
+    flare.addColorStop(0.5, 'rgba(255,224,160,0.5)');
+    flare.addColorStop(1, 'rgba(255,200,120,0)');
+    ctx.fillStyle = flare;
+    ctx.fillRect(sx - 520, sy - 4, 1040, 8);
   }
   // Early stars up top.
   ctx.fillStyle = 'rgba(255,255,255,0.7)';
@@ -144,7 +156,7 @@ function drawGround(ctx, state, time) {
     const rowH = 2 + Math.max(0, sy - hy) * 0.028;
     const below = Math.max(6, sy + rowH / 2 - hy);
     const fwd = Math.min(11500, (F * (state.alt + 26)) / below);
-    const fog = Math.min(0.68, Math.max(0, (fwd - 1400) / 6200));
+    const fog = Math.min(0.5, Math.max(0, (fwd - 2200) / 7600));
     const rollShift = Math.tan(-state.bank * 0.52) * (sy - H / 2);
     for (let i = 0; i < segments; i += 1) {
       const sx = (i / segments) * W;
@@ -152,7 +164,7 @@ function drawGround(ctx, state, time) {
       const x = state.x + sh * fwd + ch * right;
       const z = state.z - ch * fwd + sh * right;
       let c = groundColor(x, z, time);
-      if (fog > 0) c = mix(c, [232, 150, 105], fog);
+      if (fog > 0) c = mix(c, [226, 146, 128], fog);
       ctx.fillStyle = css(c);
       ctx.fillRect(sx, sy, W / segments + 1.5, rowH + 1.5);
     }
@@ -161,13 +173,13 @@ function drawGround(ctx, state, time) {
 }
 
 const MOUNTAINS = [
-  { x: -1250, z: -1750, h: 700, r: 1350 },
+  { x: -1250, z: -1750, h: 700, r: 1350, volcano: true },
   { x: 350, z: -2650, h: 580, r: 1150 },
   { x: -2350, z: -350, h: 430, r: 1000 },
   { x: 2050, z: -2050, h: 350, r: 920 },
 ];
 
-function drawMountains(ctx, state) {
+function drawMountains(ctx, state, time) {
   const sorted = [...MOUNTAINS].sort((a, b) =>
     Math.hypot(b.x - state.x, b.z - state.z) - Math.hypot(a.x - state.x, a.z - state.z));
   for (const m of sorted) {
@@ -210,6 +222,69 @@ function drawMountains(ctx, state) {
     ctx.moveTo(peak.x, peak.y); ctx.lineTo(capR, capY + 14);
     ctx.lineTo(peak.x + 18, capY - 8); ctx.lineTo(capL, capY + 18);
     ctx.closePath(); ctx.fill();
+    if (m.volcano) {
+      // Living volcano: basalt cone shading, a glowing crater cut into
+      // the snowcap, lava rivers down both faces, a drifting smoke plume
+      // and rising embers. Reads as a volcano even in a tiny thumbnail.
+      const coneW = Math.abs(right.x - left.x);
+      const coneH = base.y - peak.y;
+      ctx.fillStyle = 'rgba(38,34,58,0.34)';
+      ctx.beginPath();
+      ctx.moveTo(peak.x, peak.y); ctx.lineTo(right.x, base.y);
+      ctx.lineTo(base.x, base.y);
+      ctx.closePath(); ctx.fill();
+      // Lava rivers: bright core inside a wider molten glow.
+      const flows = [[-0.16, 0.92], [0.1, 0.78], [0.3, 0.6]];
+      for (const [off, len] of flows) {
+        for (const [wdt, col] of [[13, 'rgba(255,92,32,0.5)'], [6, 'rgba(255,150,40,0.95)'], [2.6, '#ffe9a8']]) {
+          ctx.strokeStyle = col;
+          ctx.lineWidth = Math.max(1.4, wdt * Math.min(1.6, coneW / 900));
+          ctx.lineCap = 'round';
+          ctx.beginPath();
+          const steps = 7;
+          for (let s = 0; s <= steps; s += 1) {
+            const t = (s / steps) * len;
+            const fx = peak.x + off * coneW * t + Math.sin(s * 2.1 + off * 20) * coneW * 0.018 * t;
+            const fy = peak.y + coneH * t;
+            if (s === 0) ctx.moveTo(fx, fy); else ctx.lineTo(fx, fy);
+          }
+          ctx.stroke();
+        }
+      }
+      // Crater glow pulsing at the summit.
+      const pulse = 0.82 + Math.sin(time * 2.6) * 0.18;
+      const craterR = Math.max(9, coneW * 0.055);
+      const cg = ctx.createRadialGradient(peak.x, peak.y + 4, 2, peak.x, peak.y + 4, craterR * 3.4);
+      cg.addColorStop(0, 'rgba(255,214,120,' + 0.95 * pulse + ')');
+      cg.addColorStop(0.35, 'rgba(255,110,36,' + 0.55 * pulse + ')');
+      cg.addColorStop(1, 'rgba(255,80,30,0)');
+      ctx.fillStyle = cg;
+      ctx.beginPath(); ctx.arc(peak.x, peak.y + 4, craterR * 3.4, 0, Math.PI * 2); ctx.fill();
+      ctx.fillStyle = '#ff7a26';
+      ctx.beginPath(); ctx.ellipse(peak.x, peak.y + 5, craterR, craterR * 0.42, 0, 0, Math.PI * 2); ctx.fill();
+      ctx.fillStyle = '#ffe9a8';
+      ctx.beginPath(); ctx.ellipse(peak.x, peak.y + 5, craterR * 0.55, craterR * 0.24, 0, 0, Math.PI * 2); ctx.fill();
+      // Smoke plume leaning with the wind, lit pink from below.
+      for (let i = 0; i < 9; i += 1) {
+        const t = i / 8;
+        const wob = Math.sin(time * 0.7 + i * 1.3) * 14 * t;
+        const px = peak.x + t * coneW * 0.34 + wob;
+        const py = peak.y - 16 - t * coneH * 0.52;
+        const pr = craterR * (1.1 + t * 3.4);
+        ctx.fillStyle = i < 2 ? 'rgba(90,70,96,0.5)' : 'rgba(150,128,168,' + (0.42 - t * 0.2) + ')';
+        ctx.beginPath(); ctx.ellipse(px, py, pr * 1.35, pr * 0.72, -0.18, 0, Math.PI * 2); ctx.fill();
+        ctx.fillStyle = 'rgba(255,170,130,' + (0.3 - t * 0.18) + ')';
+        ctx.beginPath(); ctx.ellipse(px - pr * 0.2, py + pr * 0.34, pr * 1.05, pr * 0.4, -0.18, 0, Math.PI * 2); ctx.fill();
+      }
+      // Embers spiralling out of the crater.
+      for (let i = 0; i < 16; i += 1) {
+        const ph = (time * 0.24 + i / 16) % 1;
+        const ex = peak.x + Math.sin(ph * 9 + i * 2.4) * craterR * (1 + ph * 2.2) + ph * coneW * 0.1;
+        const ey = peak.y - ph * coneH * 0.34;
+        ctx.fillStyle = 'rgba(255,' + Math.round(190 - ph * 110) + ',70,' + (0.95 - ph * 0.8) + ')';
+        ctx.beginPath(); ctx.arc(ex, ey, Math.max(1.6, 4.2 - ph * 2.6), 0, Math.PI * 2); ctx.fill();
+      }
+    }
   }
 }
 
@@ -304,11 +379,19 @@ function drawBuilding(ctx, state, b) {
     for (let cx = 0; cx < cols; cx += 1) {
       for (let ry = 0; ry < rows; ry += 1) {
         const lit = ((cx * 31 + ry * 17 + Math.floor(b.tone * 97)) % 10) / 10 < b.lit;
-        ctx.fillStyle = lit ? 'rgba(255,214,130,0.95)' : 'rgba(24,30,54,0.8)';
+        ctx.fillStyle = lit ? 'rgba(255,226,150,1)' : 'rgba(24,30,54,0.8)';
         ctx.fillRect(base.x - wpx / 2 + 5 + cx * (wpx - 9) / Math.max(1, cols),
           base.y - hpx + 7 + ry * (hpx - 12) / Math.max(1, rows), 5.5, 7.5);
       }
     }
+  }
+  // Rooftop rim light so towers separate from the dusk sky.
+  ctx.fillStyle = 'rgba(255,196,130,0.9)';
+  ctx.fillRect(base.x - wpx / 2, base.y - hpx - 2.5, wpx, 3);
+  if (b.h > 240 && wpx > 22) {
+    // Neon sign strip down the tallest towers.
+    ctx.fillStyle = b.tone > 0.5 ? 'rgba(255,110,170,0.92)' : 'rgba(90,225,255,0.92)';
+    ctx.fillRect(base.x + wpx / 2 - 6, base.y - hpx + 10, 4, hpx * 0.52);
   }
   if (b.h > 300) {
     ctx.fillStyle = 'rgba(255,70,70,' + (0.55 + 0.45 * Math.sin(performance.now() / 380)) + ')';
@@ -437,14 +520,34 @@ export function drawRings(ctx, state, time) {
       ctx.fillStyle = glow;
       ctx.beginPath(); ctx.arc(p.x, p.y, radius * 1.55 * pulse, 0, Math.PI * 2); ctx.fill();
       ctx.strokeStyle = '#ffd34d';
-      ctx.lineWidth = Math.max(5, radius * 0.085);
+      ctx.lineWidth = Math.max(7, radius * 0.11);
       ctx.setLineDash([radius * 0.34, radius * 0.13]);
       ctx.lineDashOffset = -time * radius * 0.9;
       ctx.beginPath(); ctx.arc(p.x, p.y, radius * pulse, 0, Math.PI * 2); ctx.stroke();
       ctx.setLineDash([]);
-      ctx.strokeStyle = 'rgba(255,244,200,0.95)';
-      ctx.lineWidth = Math.max(2, radius * 0.028);
+      ctx.strokeStyle = 'rgba(255,244,200,0.98)';
+      ctx.lineWidth = Math.max(2.6, radius * 0.036);
       ctx.beginPath(); ctx.arc(p.x, p.y, radius * 0.9 * pulse, 0, Math.PI * 2); ctx.stroke();
+      ctx.strokeStyle = 'rgba(255,170,50,0.85)';
+      ctx.beginPath(); ctx.arc(p.x, p.y, radius * 1.1 * pulse, 0, Math.PI * 2); ctx.stroke();
+      // Four chevrons pointing into the hoop: the target reads instantly.
+      if (radius > 42) {
+        ctx.fillStyle = '#fff3cf';
+        ctx.strokeStyle = 'rgba(146,84,0,0.9)';
+        ctx.lineWidth = 2.4;
+        for (let k = 0; k < 4; k += 1) {
+          const a = time * 0.9 + (k / 4) * Math.PI * 2;
+          const tipR = radius * 1.02;
+          const baseR = radius * 1.3;
+          const spread = 0.17;
+          ctx.beginPath();
+          ctx.moveTo(p.x + Math.cos(a) * tipR, p.y + Math.sin(a) * tipR);
+          ctx.lineTo(p.x + Math.cos(a + spread) * baseR, p.y + Math.sin(a + spread) * baseR);
+          ctx.lineTo(p.x + Math.cos(a) * radius * 1.16, p.y + Math.sin(a) * radius * 1.16);
+          ctx.lineTo(p.x + Math.cos(a - spread) * baseR, p.y + Math.sin(a - spread) * baseR);
+          ctx.closePath(); ctx.fill(); ctx.stroke();
+        }
+      }
       // Light pillar so the ring reads from far away.
       ctx.fillStyle = 'rgba(255,211,77,0.13)';
       ctx.fillRect(p.x - Math.max(3, radius * 0.05), p.y - radius * 2.4,
@@ -486,13 +589,58 @@ export function drawParticles(ctx, state) {
   ctx.globalAlpha = 1;
 }
 
+function drawBalloons(ctx, state, time) {
+  // Two courier-festival balloons drifting over the island, plus a
+  // skein of birds: the sky is alive, not a gradient with clouds.
+  const balloons = [
+    { x: 900, z: -600, y: 620, c1: '#e8486b', c2: '#ffd34d' },
+    { x: -1900, z: 500, y: 540, c1: '#18b8a6', c2: '#f4f7fd' },
+    { x: 2400, z: 900, y: 700, c1: '#7c4a9e', c2: '#ffb3c8' },
+  ];
+  for (const b of balloons) {
+    const drift = Math.sin(time * 0.05 + b.x) * 160;
+    const p = project(state, b.x + drift, b.z, b.y + Math.sin(time * 0.3 + b.z) * 18);
+    if (!p || p.x < -160 || p.x > W + 160 || p.y < -120 || p.y > H) continue;
+    const r = Math.min(88, Math.max(9, 120 * p.scale));
+    if (r < 10) continue;
+    for (let k = -2; k <= 2; k += 1) {
+      ctx.fillStyle = k % 2 ? b.c1 : b.c2;
+      ctx.beginPath();
+      ctx.ellipse(p.x + k * r * 0.34, p.y, r * 0.36, r * 0.92, 0, 0, Math.PI * 2);
+      ctx.fill();
+    }
+    ctx.strokeStyle = 'rgba(40,30,60,0.7)';
+    ctx.lineWidth = Math.max(1.2, r * 0.035);
+    ctx.beginPath();
+    ctx.moveTo(p.x - r * 0.4, p.y + r * 0.78); ctx.lineTo(p.x - r * 0.22, p.y + r * 1.24);
+    ctx.moveTo(p.x + r * 0.4, p.y + r * 0.78); ctx.lineTo(p.x + r * 0.22, p.y + r * 1.24);
+    ctx.stroke();
+    ctx.fillStyle = '#8a5a34';
+    ctx.fillRect(p.x - r * 0.26, p.y + r * 1.22, r * 0.52, r * 0.4);
+  }
+  ctx.strokeStyle = 'rgba(26,24,54,0.85)';
+  ctx.lineWidth = 3;
+  ctx.lineCap = 'round';
+  for (let i = 0; i < 7; i += 1) {
+    const bx = ((i * 340 + time * 46) % (W + 300)) - 150;
+    const by = 210 + (i % 3) * 44 + Math.sin(time * 2 + i) * 7;
+    const flap = Math.sin(time * 7 + i * 1.4) * 7;
+    ctx.beginPath();
+    ctx.moveTo(bx - 17, by - flap);
+    ctx.quadraticCurveTo(bx - 6, by + 5, bx, by);
+    ctx.quadraticCurveTo(bx + 6, by + 5, bx + 17, by - flap);
+    ctx.stroke();
+  }
+}
+
 export function drawScene(ctx, state, time) {
   drawSky(ctx, state, time);
   drawGround(ctx, state, time);
-  drawMountains(ctx, state);
+  drawMountains(ctx, state, time);
   drawRunway(ctx, state, time);
   drawScenery(ctx, state, time);
   drawRings(ctx, state, time);
+  drawBalloons(ctx, state, time);
   drawClouds(ctx, state);
   drawParticles(ctx, state);
   // Speed lines at high speed.

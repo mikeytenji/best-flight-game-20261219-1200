@@ -33,10 +33,13 @@ before the light goes.
 
 ## Screenshots
 
-All four are live gameplay renders: the banked chase cover closing on a
-gold ring over the harbour city (fuel and hull gauges lit), the cockpit
-on final approach to runway 36, a low run at the volcano snowcap ring,
-and the sunset landing flare with the gear down.
+All four are live renders of the running game: the AERION title screen
+over a banked flight toward a gold ring above the harbour city (course
+cards and the full control strip lit), the chase view threading the ring
+with combo popup, fuel and hull gauges and the minimap, the cockpit on
+final approach to runway 36 with attitude, airspeed and altimeter
+gauges, compass tape and warning lamps, and the delivery-complete end
+screen with stars, score breakdown and the fly-again restart.
 
 ## Courses
 

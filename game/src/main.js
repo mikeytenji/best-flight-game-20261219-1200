@@ -147,10 +147,12 @@ function frame(now) {
   }
   if (screen === 'title') {
     drawTitle(ctx, state, course, time);
+  } else if (screen === 'end') {
+    // End screen stands alone: no HUD clutter behind the results card.
+    drawEnd(ctx, state, best);
   } else {
     drawHud(ctx, state, camera);
     if (screen === 'pause') drawPause(ctx);
-    if (screen === 'end') drawEnd(ctx, state, best);
   }
   requestAnimationFrame(frame);
 }

@@ -13,13 +13,18 @@ const H = 900;
 export const BUTTONS = [];
 
 function panel(ctx, x, y, w, h, alpha) {
-  ctx.fillStyle = 'rgba(10,16,34,' + (alpha === undefined ? 0.66 : alpha) + ')';
+  ctx.fillStyle = 'rgba(8,13,30,' + (alpha === undefined ? 0.6 : alpha) + ')';
   ctx.strokeStyle = 'rgba(140,220,255,0.55)';
   ctx.lineWidth = 2;
   ctx.beginPath();
   ctx.roundRect(x, y, w, h, 16);
   ctx.fill();
   ctx.stroke();
+  // Gold top accent: every instrument card reads as one designed set.
+  ctx.fillStyle = 'rgba(255,195,80,0.9)';
+  ctx.beginPath();
+  ctx.roundRect(x + 14, y, w - 28, 4, 2);
+  ctx.fill();
 }
 
 function text(ctx, str, x, y, size, color, align, weight) {
@@ -41,6 +46,21 @@ export function drawPlane(ctx, state, time) {
   ctx.scale(1.1, 1.1);
   ctx.fillStyle = 'rgba(20,16,40,0.28)';
   ctx.beginPath(); ctx.ellipse(0, 122, 270, 28, 0, 0, Math.PI * 2); ctx.fill();
+  // Wingtip contrails streaming toward the camera: speed you can see.
+  if (state.airborne && state.speedKt > 90) {
+    for (const side of [-1, 1]) {
+      const trail = ctx.createLinearGradient(side * 360, -16, side * 470, 210);
+      trail.addColorStop(0, 'rgba(255,244,225,0.75)');
+      trail.addColorStop(1, 'rgba(255,244,225,0)');
+      ctx.fillStyle = trail;
+      ctx.beginPath();
+      ctx.moveTo(side * 352, -26);
+      ctx.lineTo(side * 372, -2);
+      ctx.lineTo(side * 500, 226);
+      ctx.lineTo(side * 428, 226);
+      ctx.closePath(); ctx.fill();
+    }
+  }
   // Swept wings with golden-hour top light.
   for (const side of [-1, 1]) {
     const grad = ctx.createLinearGradient(0, -10, side * 350, 70);
@@ -77,6 +97,15 @@ export function drawPlane(ctx, state, time) {
     ctx.moveTo(side * 190, 30); ctx.lineTo(side * 196, 8);
     ctx.moveTo(side * 268, 18); ctx.lineTo(side * 272, -4);
     ctx.stroke();
+    // Courier lettering across each wing, readable in any screenshot.
+    ctx.save();
+    ctx.translate(side * 196, 2);
+    ctx.rotate(side * -0.1);
+    ctx.fillStyle = 'rgba(28,44,92,0.88)';
+    ctx.font = '900 30px system-ui, sans-serif';
+    ctx.textAlign = 'center';
+    ctx.fillText(side < 0 ? 'SKY POST' : 'AERION', 0, 10);
+    ctx.restore();
     ctx.fillStyle = 'rgba(30,42,78,0.45)';
     for (let i = 0; i < 7; i += 1) {
       ctx.beginPath();
@@ -265,6 +294,33 @@ export function drawCockpit(ctx, state, time) {
   ctx.strokeStyle = 'rgba(140,220,255,0.6)';
   ctx.lineWidth = 3;
   ctx.stroke();
+  // Warning-light row along the glareshield, all lit and labelled.
+  const lamps = [
+    ['GEAR', state.alt < 280 ? '#7dffb0' : '#3a4a72'],
+    ['FUEL', state.fuel <= 22 ? '#ff5d5d' : '#7dffb0'],
+    ['HULL', state.hull <= 35 ? '#ff5d5d' : '#7dffb0'],
+    ['RING', '#ffd34d'],
+    ['POST', '#7dd8ff'],
+  ];
+  lamps.forEach(([label, col], i) => {
+    const lx = W / 2 - 264 + i * 132;
+    ctx.fillStyle = 'rgba(8,13,30,0.85)';
+    ctx.strokeStyle = col;
+    ctx.lineWidth = 2;
+    ctx.beginPath(); ctx.roundRect(lx - 52, 600, 104, 34, 9); ctx.fill(); ctx.stroke();
+    ctx.fillStyle = col;
+    ctx.beginPath(); ctx.arc(lx - 32, 617, 7, 0, Math.PI * 2); ctx.fill();
+    text(ctx, label, lx + 14, 625, 19, '#ffffff', 'center', 900);
+  });
+  // Glass reflection sweeping the windscreen.
+  const glassSheen = ctx.createLinearGradient(300, 60, 1050, 560);
+  glassSheen.addColorStop(0, 'rgba(255,255,255,0)');
+  glassSheen.addColorStop(0.42, 'rgba(255,240,220,0.13)');
+  glassSheen.addColorStop(0.55, 'rgba(255,255,255,0)');
+  ctx.fillStyle = glassSheen;
+  ctx.beginPath();
+  ctx.moveTo(210, 54); ctx.lineTo(W - 210, 54); ctx.lineTo(W - 330, 560); ctx.lineTo(330, 560);
+  ctx.closePath(); ctx.fill();
   // Attitude indicator (centre).
   const ax = W / 2;
   const ay = 742;
@@ -305,17 +361,17 @@ export function drawCockpit(ctx, state, time) {
   gauge(ctx, 1132, 742, 96, 'ALTITUDE FT', String(Math.round(state.alt * 3)),
     (state.alt * 3) / 9500, '#ffd34d');
   // Compass tape above the panel.
-  panel(ctx, W / 2 - 310, 566, 620, 54, 0.78);
+  panel(ctx, W / 2 - 310, 536, 620, 50, 0.78);
   const hdg = headingDeg(state);
   for (let d = -60; d <= 60; d += 10) {
     const val = ((Math.round((hdg + d) / 10) * 10) % 360 + 360) % 360;
     const x = W / 2 + d * 4.6;
     const label = val === 0 ? 'N' : val === 90 ? 'E' : val === 180 ? 'S' : val === 270 ? 'W' : String(val / 10);
-    text(ctx, label, x, 604, d === 0 ? 30 : 21, d === 0 ? '#ffd34d' : '#cfe8ff', 'center', 900);
+    text(ctx, label, x, 572, d === 0 ? 30 : 21, d === 0 ? '#ffd34d' : '#cfe8ff', 'center', 900);
   }
   ctx.fillStyle = '#ff6b4a';
   ctx.beginPath();
-  ctx.moveTo(W / 2 - 11, 566); ctx.lineTo(W / 2 + 11, 566); ctx.lineTo(W / 2, 582);
+  ctx.moveTo(W / 2 - 11, 536); ctx.lineTo(W / 2 + 11, 536); ctx.lineTo(W / 2, 552);
   ctx.closePath(); ctx.fill();
   // Engine / systems screens.
   for (const side of [-1, 1]) {
@@ -419,8 +475,8 @@ export function drawHud(ctx, state, camera) {
     : state.hull <= 35 ? 'HULL CRITICAL ' + Math.round(state.hull) + '%' : '';
   if (alarm) {
     ctx.fillStyle = 'rgba(200,30,40,0.88)';
-    ctx.beginPath(); ctx.roundRect(W / 2 - 220, 196, 440, 62, 14); ctx.fill();
-    text(ctx, alarm, W / 2, 238, 32, '#ffffff', 'center', 900);
+    ctx.beginPath(); ctx.roundRect(W / 2 - 220, 286, 440, 62, 14); ctx.fill();
+    text(ctx, alarm, W / 2, 328, 32, '#ffffff', 'center', 900);
   }
   // Message and score popup.
   if (state.messageTimer > 0 && state.message) {
@@ -430,7 +486,18 @@ export function drawHud(ctx, state, camera) {
   }
   if (state.popupTimer > 0 && state.popup) {
     const scale = 1 + Math.max(0, state.popupTimer - 2.1) * 0.8;
-    text(ctx, state.popup, W / 2, 258, Math.round(54 * scale), '#ffd34d', 'center', 900);
+    const size = Math.round(52 * scale);
+    ctx.font = '900 ' + size + 'px system-ui, sans-serif';
+    const tw = ctx.measureText(state.popup).width;
+    // Dark pill behind the popup so gold text never fights the sky/ring.
+    ctx.fillStyle = 'rgba(10,14,32,0.78)';
+    ctx.strokeStyle = 'rgba(255,205,90,0.95)';
+    ctx.lineWidth = 3;
+    ctx.beginPath();
+    ctx.roundRect(W / 2 - tw / 2 - 34, 140, tw + 68, 72, 36);
+    ctx.fill();
+    ctx.stroke();
+    text(ctx, state.popup, W / 2, 192, size, '#ffd34d', 'center', 900);
   }
   if (camera !== 'cockpit') drawMinimap(ctx, state);
   drawNextArrow(ctx, state);
@@ -491,7 +558,15 @@ function drawNextArrow(ctx, state) {
   const p = ring ? ringScreenPos(state) : null;
   const onScreen = p && p.x > 90 && p.x < W - 90 && p.y > 150 && p.y < H - 130;
   if (onScreen) {
-    text(ctx, Math.round(dist) + ' m', p.x, p.y + Math.max(44, 150 * p.scale) + 34, 25, '#fff3cf', 'center', 900);
+    const label = Math.round(dist) + ' m';
+    const ly = p.y + Math.max(44, 150 * p.scale) + 34;
+    ctx.font = '900 25px system-ui, sans-serif';
+    const tw = ctx.measureText(label).width;
+    ctx.fillStyle = 'rgba(10,14,32,0.72)';
+    ctx.beginPath();
+    ctx.roundRect(p.x - tw / 2 - 16, ly - 30, tw + 32, 42, 21);
+    ctx.fill();
+    text(ctx, label, p.x, ly, 25, '#fff3cf', 'center', 900);
     return;
   }
   const bearing = Math.atan2(dx, -dz);
@@ -515,35 +590,64 @@ function drawNextArrow(ctx, state) {
 
 export function drawTitle(ctx, state, selected, time) {
   BUTTONS.length = 0;
-  // Left title block over the live runway scene.
-  panel(ctx, 56, 104, 700, 636, 0.58);
-  text(ctx, 'AERION', 104, 252, 118, '#ffffff', 'left', 900);
-  text(ctx, 'SKY COURIER', 108, 322, 58, '#ffd34d', 'left', 900);
-  text(ctx, 'Thread the gold rings over the island at golden hour,', 108, 378, 27, '#e8f2ff', 'left', 700);
-  text(ctx, 'mind your fuel and hull, land the post on runway 36.', 108, 414, 27, '#e8f2ff', 'left', 700);
+  // Hero title over the LIVE flight scene: the plane, a gold ring and the
+  // island stay visible behind a translucent left panel, so the start
+  // screen already shows the game you are about to fly.
+  const shade = ctx.createLinearGradient(0, 0, 980, 0);
+  shade.addColorStop(0, 'rgba(6,10,28,0.78)');
+  shade.addColorStop(0.72, 'rgba(6,10,28,0.52)');
+  shade.addColorStop(1, 'rgba(6,10,28,0)');
+  ctx.fillStyle = shade;
+  ctx.fillRect(0, 0, 980, H);
+  // Eyebrow badge.
+  ctx.fillStyle = 'rgba(255,170,60,0.95)';
+  ctx.beginPath(); ctx.roundRect(72, 64, 372, 44, 22); ctx.fill();
+  text(ctx, 'DAWN POST  -  RUNWAY 36', 258, 94, 22, '#2a1a05', 'center', 900);
+  // Giant wordmark with a gold gradient and a hard drop shadow.
+  ctx.font = '900 158px system-ui, sans-serif';
+  ctx.textAlign = 'left';
+  ctx.fillStyle = 'rgba(10,8,30,0.65)';
+  ctx.fillText('AERION', 76, 268);
+  const wordGrad = ctx.createLinearGradient(70, 130, 70, 272);
+  wordGrad.addColorStop(0, '#ffffff');
+  wordGrad.addColorStop(0.55, '#ffe9a8');
+  wordGrad.addColorStop(1, '#ffb84d');
+  ctx.fillStyle = wordGrad;
+  ctx.fillText('AERION', 70, 262);
+  text(ctx, 'S K Y   C O U R I E R', 78, 330, 52, '#7dd8ff', 'left', 900);
+  text(ctx, 'Thread every gold ring over the island at golden hour,', 78, 384, 27, '#f2f7ff', 'left', 700);
+  text(ctx, 'mind your fuel and hull, land the post before dark.', 78, 420, 27, '#f2f7ff', 'left', 700);
+  // Course cards: name, rings, time limit, one-line promise.
   COURSES.forEach((course, i) => {
-    const y = 448 + i * 72;
+    const y = 452 + i * 86;
     const active = i === selected;
-    ctx.fillStyle = active ? 'rgba(255,170,60,0.92)' : 'rgba(16,26,52,0.78)';
-    ctx.strokeStyle = active ? '#fff3cf' : 'rgba(140,220,255,0.6)';
+    ctx.fillStyle = active ? 'rgba(255,170,60,0.96)' : 'rgba(12,20,44,0.82)';
+    ctx.strokeStyle = active ? '#fff3cf' : 'rgba(140,220,255,0.65)';
     ctx.lineWidth = 3;
-    ctx.beginPath(); ctx.roundRect(104, y, 604, 58, 14); ctx.fill(); ctx.stroke();
-    text(ctx, (i + 1) + '. ' + course.name, 130, y + 39, 30,
+    ctx.beginPath(); ctx.roundRect(72, y, 640, 72, 16); ctx.fill(); ctx.stroke();
+    text(ctx, (i + 1) + '  ' + course.name, 100, y + 34, 31,
       active ? '#2a1a05' : '#ffffff', 'left', 900);
-    text(ctx, course.rings.length + ' rings', 682, y + 39, 25,
-      active ? '#2a1a05' : '#9fd8ff', 'right', 800);
-    BUTTONS.push({ x: 104, y, w: 604, h: 58, action: 'course', index: i });
+    text(ctx, course.rings.length + ' rings  -  ' + Math.round(course.timeLimit / 60) + ' min'
+      + (course.wind ? '  -  gusts' : '  -  calm'), 100, y + 62, 21,
+      active ? '#5a3a10' : '#9fd8ff', 'left', 800);
+    text(ctx, active ? 'FLY' : '', 684, y + 46, 28, '#2a1a05', 'right', 900);
+    BUTTONS.push({ x: 72, y, w: 640, h: 72, action: 'course', index: i });
   });
-  const pulse = 0.82 + Math.sin(time * 3.4) * 0.18;
+  const pulse = 0.85 + Math.sin(time * 3.4) * 0.15;
   ctx.globalAlpha = pulse;
-  text(ctx, 'Press ENTER or click a course to fly', 108, 716, 31, '#7dffb0', 'left', 900);
+  text(ctx, 'Press ENTER or click a course to fly', 78, 752, 31, '#7dffb0', 'left', 900);
   ctx.globalAlpha = 1;
-  // Controls card, right side but clear of the aircraft.
-  panel(ctx, 1128, 104, 416, 500, 0.58);
-  text(ctx, 'CONTROLS', 1164, 160, 32, '#ffd34d', 'left', 900);
-  CONTROLS.slice(0, 8).forEach((row, i) => {
-    text(ctx, row[0], 1164, 204 + i * 52, 21, '#ffffff', 'left', 800);
-    text(ctx, row[1], 1164, 228 + i * 52, 18, '#9fd8ff', 'left', 600);
+  // Controls strip along the bottom: keyboard and mouse, one glance.
+  panel(ctx, 56, 788, 1488, 84, 0.72);
+  const strip = [
+    ['W/S', 'pitch'], ['A/D', 'bank'], ['Shift/Ctrl', 'throttle'],
+    ['Space', 'brake'], ['Mouse drag', 'steer'], ['C', 'camera'],
+    ['P', 'pause'], ['R', 'restart'],
+  ];
+  strip.forEach(([key, what], i) => {
+    const x = 92 + i * 186;
+    text(ctx, key, x, 826, 24, '#ffd34d', 'left', 900);
+    text(ctx, what, x, 854, 20, '#cfe8ff', 'left', 700);
   });
   void state;
 }
@@ -560,13 +664,29 @@ export function drawPause(ctx) {
 export function drawEnd(ctx, state, best) {
   BUTTONS.length = 0;
   const won = state.finished === 'win';
-  ctx.fillStyle = won ? 'rgba(8,26,20,0.42)' : 'rgba(30,8,10,0.55)';
+  ctx.fillStyle = won ? 'rgba(8,26,20,0.34)' : 'rgba(30,8,10,0.55)';
   ctx.fillRect(0, 0, W, H);
-  panel(ctx, W / 2 - 470, 168, 940, 520, 0.88);
+  if (won) {
+    // Confetti over the runway: the delivery landed.
+    const cols = ['#ffd34d', '#7dffb0', '#7dd8ff', '#ffb3c8', '#ff9a52'];
+    for (let i = 0; i < 130; i += 1) {
+      const cx = (i * 173) % W;
+      const cy = (i * 271) % 640;
+      ctx.save();
+      ctx.translate(cx, cy);
+      ctx.rotate(i * 1.7);
+      ctx.fillStyle = cols[i % cols.length];
+      ctx.globalAlpha = 0.85;
+      ctx.fillRect(-7, -3, 14, 6);
+      ctx.restore();
+    }
+    ctx.globalAlpha = 1;
+  }
+  panel(ctx, W / 2 - 470, 150, 940, 556, 0.9);
   if (won) {
     const stars = state.score >= 5200 ? 3 : state.score >= 3800 ? 2 : 1;
-    text(ctx, 'DELIVERY COMPLETE', W / 2, 268, 64, '#7dffb0', 'center', 900);
-    text(ctx, '★'.repeat(stars) + '☆'.repeat(3 - stars), W / 2, 344, 72, '#ffd34d', 'center', 900);
+    text(ctx, 'DELIVERY COMPLETE', W / 2, 252, 68, '#7dffb0', 'center', 900);
+    text(ctx, '★'.repeat(stars) + '☆'.repeat(3 - stars), W / 2, 352, 96, '#ffd34d', 'center', 900);
     text(ctx, state.landingGrade + ' on runway 36', W / 2, 402, 31, '#ffffff', 'center', 800);
   } else if (state.finished === 'timeout') {
     text(ctx, 'THE LIGHT WENT', W / 2, 268, 64, '#ffb3c8', 'center', 900);
@@ -584,7 +704,7 @@ export function drawEnd(ctx, state, best) {
   text(ctx, 'Fuel left ' + Math.round(state.fuel) + '% (+' + (state.fuelBonus || 0)
     + ')    Hull ' + Math.round(state.hull) + '% (+' + (state.hullBonus || 0) + ')',
     W / 2, 574, 25, '#ffd34d', 'center', 900);
-  text(ctx, state.course.name + '  -  ' + state.course.blurb, W / 2, 600, 19, '#9fd8ff', 'center', 600);
+  text(ctx, state.course.name + '  -  press T for course select', W / 2, 600, 21, '#9fd8ff', 'center', 700);
   ctx.fillStyle = 'rgba(255,170,60,0.95)';
   ctx.beginPath(); ctx.roundRect(W / 2 - 250, 606, 500, 62, 15); ctx.fill();
   text(ctx, 'FLY AGAIN  (Enter)', W / 2, 648, 31, '#2a1a05', 'center', 900);

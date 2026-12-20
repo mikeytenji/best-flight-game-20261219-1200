@@ -17,6 +17,27 @@ function aimAt(state, ring, backX, backZ, altOff) {
 }
 
 export function stageShot(name) {
+  if (name === 'title') {
+    // Start screen over live flight: banked toward a gold ring over the
+    // harbour city, volcano and balloons behind, course cards lit.
+    const state = newFlight(2);
+    const ring = state.course.rings[2];
+    state.ringIndex = 2;
+    state.score = 2840;
+    state.combo = 3;
+    state.fuel = 68;
+    state.hull = 92;
+    state.timeLeft = 318;
+    state.elapsed = 102;
+    aimAt(state, ring, -430, 520, -30);
+    state.heading -= 0.3;
+    state.pitch = 0.08;
+    state.bank = 0.32;
+    state.speedKt = 168;
+    state.throttle = 0.78;
+    state.vsFpm = 640;
+    return { state, screen: 'title', camera: 'chase', course: 2 };
+  }
   if (name === 'cockpit') {
     const state = newFlight(0);
     state.ringIndex = state.course.rings.length;
@@ -57,7 +78,8 @@ export function stageShot(name) {
     state.messageTimer = 6;
     state.timeLeft = 214;
     state.elapsed = 146;
-    // Hand-placed south-east of the peak so snowcap and ring share frame.
+    // Hand-placed south-east of the peak so the lava crater, smoke plume
+    // and the next ring all share one dramatic frame.
     state.x = 0;
     state.z = -900;
     state.alt = 730;
@@ -137,7 +159,7 @@ export function stageShot(name) {
   state.messageTimer = 6;
   state.timeLeft = 318;
   state.elapsed = 102;
-  aimAt(state, ring, -470, 560, -40);
+  aimAt(state, ring, -330, 410, -24);
   state.pitch = 0.09;
   state.bank = 0.34;
   state.speedKt = 168;
