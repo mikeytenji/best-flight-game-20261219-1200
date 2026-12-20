@@ -20,9 +20,23 @@ before the light goes.
 - The HUD always shows **altitude (FT), speed (KT) and heading**, plus the
   next ring, timer, score, combo, throttle, vertical speed and a minimap
   with the island, runway and every ring.
+- **Fuel** burns with the square of throttle: full power empties the tank
+  in about three and a half minutes, an efficient cruise sips. Run dry
+  and the engine
+  stops - glide her home. Fuel left at delivery pays a bonus.
+- **Hull** takes damage from hard touchdowns, stall impacts, rooftop and
+  ridge scrapes and rough field landings; at 0% the airframe gives up.
+  A clean hull pays a bonus, so every sortie is a decision.
 - Centre a ring for more points; chain rings quickly to build the combo.
   Fly too slowly and you stall; touch down hard, sideways or off the runway
   and the post gets soggy. A butter-smooth landing pays best.
+
+## Screenshots
+
+All four are live gameplay renders: the banked chase cover closing on a
+gold ring over the harbour city (fuel and hull gauges lit), the cockpit
+on final approach to runway 36, a low run at the volcano snowcap ring,
+and the sunset landing flare with the gear down.
 
 ## Courses
 

@@ -34,11 +34,11 @@ export function drawPlane(ctx, state, time) {
   // Rear chase view: nose small and far at centre, wings spread wide, tail
   // and twin engines nearest the camera at the bottom of the frame.
   const cx = W / 2;
-  const cy = 648 - state.pitch * 120 + Math.sin(time * 2.1) * 4;
+  const cy = 696 - state.pitch * 120 + Math.sin(time * 2.1) * 4;
   ctx.save();
   ctx.translate(cx, cy);
   ctx.rotate(state.bank * 0.78);
-  ctx.scale(1.22, 1.22);
+  ctx.scale(1.1, 1.1);
   ctx.fillStyle = 'rgba(20,16,40,0.28)';
   ctx.beginPath(); ctx.ellipse(0, 122, 270, 28, 0, 0, Math.PI * 2); ctx.fill();
   // Swept wings with golden-hour top light.
@@ -48,31 +48,51 @@ export function drawPlane(ctx, state, time) {
     grad.addColorStop(0.55, '#bcc9e6');
     grad.addColorStop(1, '#5d74a8');
     ctx.fillStyle = grad;
+    // Dihedral wing: root low, tip raised, swept leading edge.
     ctx.beginPath();
-    ctx.moveTo(side * 30, -6);
-    ctx.lineTo(side * 348, 38);
-    ctx.lineTo(side * 360, 64);
-    ctx.lineTo(side * 312, 76);
-    ctx.lineTo(side * 44, 46);
+    ctx.moveTo(side * 30, 2);
+    ctx.lineTo(side * 352, -34);
+    ctx.lineTo(side * 366, -8);
+    ctx.lineTo(side * 314, 34);
+    ctx.lineTo(side * 44, 48);
     ctx.closePath(); ctx.fill();
     ctx.strokeStyle = 'rgba(30,42,78,0.65)';
     ctx.lineWidth = 3;
     ctx.stroke();
+    // Coral / teal tip cap with an upturned winglet.
     ctx.fillStyle = side < 0 ? '#e8486b' : '#18b8a6';
     ctx.beginPath();
-    ctx.moveTo(side * 262, 26); ctx.lineTo(side * 348, 38);
-    ctx.lineTo(side * 360, 64); ctx.lineTo(side * 270, 54);
+    ctx.moveTo(side * 264, -22); ctx.lineTo(side * 352, -34);
+    ctx.lineTo(side * 366, -8); ctx.lineTo(side * 272, 16);
     ctx.closePath(); ctx.fill();
-    ctx.strokeStyle = 'rgba(30,42,78,0.4)';
-    ctx.lineWidth = 2;
     ctx.beginPath();
-    ctx.moveTo(side * 96, 16); ctx.lineTo(side * 312, 62);
+    ctx.moveTo(side * 352, -34); ctx.lineTo(side * 366, -8);
+    ctx.lineTo(side * 382, -44); ctx.lineTo(side * 362, -52);
+    ctx.closePath(); ctx.fill();
+    // Aileron hinge and flap split lines, panel rivets along the spar.
+    ctx.strokeStyle = 'rgba(30,42,78,0.5)';
+    ctx.lineWidth = 2.4;
+    ctx.beginPath();
+    ctx.moveTo(side * 96, 22); ctx.lineTo(side * 314, -2);
+    ctx.moveTo(side * 190, 30); ctx.lineTo(side * 196, 8);
+    ctx.moveTo(side * 268, 18); ctx.lineTo(side * 272, -4);
     ctx.stroke();
+    ctx.fillStyle = 'rgba(30,42,78,0.45)';
+    for (let i = 0; i < 7; i += 1) {
+      ctx.beginPath();
+      ctx.arc(side * (84 + i * 36), 8 - i * 4.6, 2.4, 0, Math.PI * 2);
+      ctx.fill();
+    }
     // Engine nacelle under each wing, glow exhaust toward camera.
     ctx.fillStyle = '#2c3a5e';
     ctx.beginPath(); ctx.ellipse(side * 138, 44, 29, 36, side * 0.14, 0, Math.PI * 2); ctx.fill();
     ctx.fillStyle = '#141e38';
     ctx.beginPath(); ctx.ellipse(side * 138, 68, 20, 16, 0, 0, Math.PI * 2); ctx.fill();
+    ctx.strokeStyle = 'rgba(190,225,255,0.85)';
+    ctx.lineWidth = 3.5;
+    ctx.beginPath(); ctx.ellipse(side * 138, 68, 20, 16, 0, 0, Math.PI * 2); ctx.stroke();
+    ctx.fillStyle = 'rgba(255,190,120,0.9)';
+    ctx.beginPath(); ctx.ellipse(side * 124, 22, 7, 20, side * 0.14, 0, Math.PI * 2); ctx.fill();
     const glow = ctx.createRadialGradient(side * 138, 80, 2, side * 138, 94, 46 + state.throttle * 38);
     glow.addColorStop(0, 'rgba(170,238,255,0.95)');
     glow.addColorStop(0.4, 'rgba(70,170,255,0.5)');
@@ -80,8 +100,26 @@ export function drawPlane(ctx, state, time) {
     ctx.fillStyle = glow;
     ctx.beginPath(); ctx.ellipse(side * 138, 94, 23, 42 + state.throttle * 32, 0, 0, Math.PI * 2); ctx.fill();
     const blink = Math.sin(time * 6) > 0.55 ? 1 : 0.35;
+    const navGlow = ctx.createRadialGradient(side * 366, -20, 2, side * 366, -20, 34);
+    navGlow.addColorStop(0, side < 0
+      ? 'rgba(255,70,70,' + blink + ')' : 'rgba(70,255,150,' + blink + ')');
+    navGlow.addColorStop(1, 'rgba(255,255,255,0)');
+    ctx.fillStyle = navGlow;
+    ctx.beginPath(); ctx.arc(side * 366, -20, 34, 0, Math.PI * 2); ctx.fill();
     ctx.fillStyle = side < 0 ? 'rgba(255,60,60,' + blink + ')' : 'rgba(60,255,140,' + blink + ')';
-    ctx.beginPath(); ctx.arc(side * 356, 52, 9, 0, Math.PI * 2); ctx.fill();
+    ctx.beginPath(); ctx.arc(side * 366, -20, 9, 0, Math.PI * 2); ctx.fill();
+    // Landing gear drops on approach: leg, strut and wheel per side.
+    if (state.alt < 280 && state.speedKt < 150) {
+      ctx.strokeStyle = '#39466e';
+      ctx.lineWidth = 9;
+      ctx.beginPath();
+      ctx.moveTo(side * 92, 52); ctx.lineTo(side * 104, 118);
+      ctx.stroke();
+      ctx.fillStyle = '#141a2e';
+      ctx.beginPath(); ctx.ellipse(side * 106, 132, 17, 23, 0, 0, Math.PI * 2); ctx.fill();
+      ctx.fillStyle = '#aebedd';
+      ctx.beginPath(); ctx.arc(side * 106, 132, 7, 0, Math.PI * 2); ctx.fill();
+    }
   }
   // Horizontal tailplane nearest the camera.
   ctx.fillStyle = '#cdd9f0';
@@ -136,6 +174,18 @@ export function drawPlane(ctx, state, time) {
       ctx.ellipse(side * (38 + i * 2.4), -22 + i * 27, 6, 8, 0, 0, Math.PI * 2);
       ctx.fill();
     }
+  }
+  // Belly shading, cargo door outline and a white strobe on the spine.
+  ctx.fillStyle = 'rgba(70,92,140,0.35)';
+  ctx.beginPath();
+  ctx.moveTo(-40, 62); ctx.lineTo(40, 62); ctx.lineTo(24, 116); ctx.lineTo(-24, 116);
+  ctx.closePath(); ctx.fill();
+  ctx.strokeStyle = 'rgba(30,42,78,0.45)';
+  ctx.lineWidth = 2.2;
+  ctx.beginPath(); ctx.roundRect(-34, 58, 68, 44, 10); ctx.stroke();
+  if (Math.sin(time * 7.3) > 0.82) {
+    ctx.fillStyle = 'rgba(255,255,255,0.95)';
+    ctx.beginPath(); ctx.arc(0, -6, 8, 0, Math.PI * 2); ctx.fill();
   }
   // Vertical fin rising from the rear fuselage, sun emblem.
   ctx.fillStyle = '#24335e';
@@ -278,7 +328,9 @@ export function drawCockpit(ctx, state, time) {
       ctx.fillRect(x + 24, 740, 162, 18);
       ctx.fillStyle = '#7dffb0';
       ctx.fillRect(x + 24, 740, 162 * state.throttle, 18);
-      text(ctx, 'VS ' + Math.round(state.vsFpm) + ' fpm', x + 105, 792, 21, '#ffffff', 'center', 800);
+      text(ctx, 'FUEL ' + Math.round(state.fuel) + '%  HULL ' + Math.round(state.hull) + '%',
+        x + 105, 792, 18, state.fuel <= 22 || state.hull <= 35 ? '#ff7d7d' : '#ffd34d',
+        'center', 900);
     } else {
       text(ctx, 'RINGS ' + state.ringIndex + '/' + state.course.rings.length, x + 105, 722, 30, '#ffd34d', 'center', 900);
       text(ctx, 'SCORE ' + state.score, x + 105, 762, 24, '#ffffff', 'center', 800);
@@ -335,29 +387,45 @@ export function drawHud(ctx, state, camera) {
   text(ctx, 'RINGS ' + state.ringIndex + '/' + state.course.rings.length
     + '   COMBO x' + Math.max(1, state.combo), W - 50, 164, 27, '#ffffff', 'right', 800);
   text(ctx, state.course.name.toUpperCase(), W - 50, 196, 21, '#ffb3c8', 'right', 800);
-  // Bottom-left throttle and vertical speed (chase view; cockpit has gauges).
+  // Bottom-left engine block: throttle, fuel and hull decide the sortie.
   if (camera === 'chase') {
-    panel(ctx, 26, H - 132, 392, 106);
-    text(ctx, 'THROTTLE', 50, H - 92, 22, '#9fd8ff', 'left', 900);
-    ctx.fillStyle = 'rgba(255,255,255,0.18)';
-    ctx.fillRect(50, H - 78, 300, 22);
-    ctx.fillStyle = state.throttle > 0.85 ? '#ff9a52' : '#7dffb0';
-    ctx.fillRect(50, H - 78, 300 * state.throttle, 22);
-    text(ctx, Math.round(state.throttle * 100) + '%', 364, H - 58, 26, '#ffffff', 'left', 900);
+    panel(ctx, 26, H - 208, 420, 182);
+    const bar = (label, y, frac, color, value) => {
+      text(ctx, label, 50, y + 22, 23, '#9fd8ff', 'left', 900);
+      ctx.fillStyle = 'rgba(255,255,255,0.18)';
+      ctx.fillRect(152, y, 196, 24);
+      ctx.fillStyle = color;
+      ctx.fillRect(152, y, 196 * Math.max(0, Math.min(1, frac)), 24);
+      text(ctx, value, 358, y + 23, 27, '#ffffff', 'left', 900);
+    };
+    bar('THR', H - 188, state.throttle,
+      state.engineOut ? '#ff5d5d' : state.throttle > 0.85 ? '#ff9a52' : '#7dffb0',
+      Math.round(state.throttle * 100) + '%');
+    bar('FUEL', H - 140, state.fuel / state.fuelMax,
+      state.fuel <= 22 ? '#ff5d5d' : state.fuel <= 40 ? '#ffb84d' : '#ffd34d',
+      Math.round(state.fuel) + '%');
+    bar('HULL', H - 92, state.hull / 100,
+      state.hull <= 35 ? '#ff5d5d' : state.hull <= 65 ? '#ffb84d' : '#7dd8ff',
+      Math.round(state.hull) + '%');
     const vs = Math.round(state.vsFpm);
-    text(ctx, 'VS ' + (vs >= 0 ? '+' : '') + vs + ' FPM', 50, H - 38, 23,
-      vs < -900 ? '#ff7d7d' : '#cfe8ff', 'left', 800);
+    text(ctx, (state.engineOut ? 'ENGINE OUT   ' : '')
+      + 'VS ' + (vs >= 0 ? '+' : '') + vs + ' FPM', 50, H - 40, 23,
+      state.engineOut || vs < -900 ? '#ff7d7d' : '#cfe8ff', 'left', 900);
   }
-  // Stall warning.
-  if (state.airborne && state.speedKt < 58) {
+  // Stall, fuel and hull warnings share one alarm slot.
+  const alarm = state.airborne && state.speedKt < 58 ? 'STALL - NOSE DOWN'
+    : state.engineOut ? 'ENGINE OUT - GLIDE HOME'
+    : state.fuel <= 22 ? 'LOW FUEL ' + Math.round(state.fuel) + '%'
+    : state.hull <= 35 ? 'HULL CRITICAL ' + Math.round(state.hull) + '%' : '';
+  if (alarm) {
     ctx.fillStyle = 'rgba(200,30,40,0.88)';
-    ctx.beginPath(); ctx.roundRect(W / 2 - 170, 196, 340, 62, 14); ctx.fill();
-    text(ctx, 'STALL - NOSE DOWN', W / 2, 238, 32, '#ffffff', 'center', 900);
+    ctx.beginPath(); ctx.roundRect(W / 2 - 220, 196, 440, 62, 14); ctx.fill();
+    text(ctx, alarm, W / 2, 238, 32, '#ffffff', 'center', 900);
   }
   // Message and score popup.
   if (state.messageTimer > 0 && state.message) {
     const msgY = camera === 'cockpit' ? 138 : H - 104;
-    panel(ctx, W / 2 - 360, msgY, 720, 58, 0.62);
+    panel(ctx, W / 2 - 320, msgY, 640, 58, 0.62);
     text(ctx, state.message, W / 2, msgY + 38, 26, '#fff3cf', 'center', 800);
   }
   if (state.popupTimer > 0 && state.popup) {
@@ -452,7 +520,7 @@ export function drawTitle(ctx, state, selected, time) {
   text(ctx, 'AERION', 104, 252, 118, '#ffffff', 'left', 900);
   text(ctx, 'SKY COURIER', 108, 322, 58, '#ffd34d', 'left', 900);
   text(ctx, 'Thread the gold rings over the island at golden hour,', 108, 378, 27, '#e8f2ff', 'left', 700);
-  text(ctx, 'then land the dawn post on runway 36.', 108, 414, 27, '#e8f2ff', 'left', 700);
+  text(ctx, 'mind your fuel and hull, land the post on runway 36.', 108, 414, 27, '#e8f2ff', 'left', 700);
   COURSES.forEach((course, i) => {
     const y = 448 + i * 72;
     const active = i === selected;
@@ -513,7 +581,10 @@ export function drawEnd(ctx, state, best) {
   text(ctx, 'Rings ' + state.ringIndex + '/' + state.course.rings.length
     + '    Time ' + mins + ':' + secs
     + '    Best ' + Math.max(best, state.score), W / 2, 534, 29, '#cfe8ff', 'center', 800);
-  text(ctx, state.course.name + '  -  ' + state.course.blurb, W / 2, 584, 19, '#9fd8ff', 'center', 600);
+  text(ctx, 'Fuel left ' + Math.round(state.fuel) + '% (+' + (state.fuelBonus || 0)
+    + ')    Hull ' + Math.round(state.hull) + '% (+' + (state.hullBonus || 0) + ')',
+    W / 2, 574, 25, '#ffd34d', 'center', 900);
+  text(ctx, state.course.name + '  -  ' + state.course.blurb, W / 2, 600, 19, '#9fd8ff', 'center', 600);
   ctx.fillStyle = 'rgba(255,170,60,0.95)';
   ctx.beginPath(); ctx.roundRect(W / 2 - 250, 606, 500, 62, 15); ctx.fill();
   text(ctx, 'FLY AGAIN  (Enter)', W / 2, 648, 31, '#2a1a05', 'center', 900);

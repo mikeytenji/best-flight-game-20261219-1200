@@ -46,10 +46,10 @@ function css(c, alpha) {
 }
 
 const PALETTE = {
-  sea: [24, 92, 138], seaDeep: [14, 58, 102], beach: [238, 205, 150],
-  fields: [196, 168, 74], meadow: [104, 168, 82], forest: [42, 110, 66],
-  rock: [128, 112, 104], snow: [244, 248, 255], city: [96, 98, 116],
-  airfield: [86, 140, 84], river: [46, 140, 190], road: [58, 58, 66],
+  sea: [38, 128, 172], seaDeep: [18, 74, 122], beach: [244, 214, 158],
+  fields: [214, 182, 82], meadow: [118, 184, 92], forest: [52, 128, 76],
+  rock: [146, 128, 116], snow: [248, 250, 255], city: [108, 110, 130],
+  airfield: [96, 156, 92], river: [58, 158, 208], road: [66, 66, 76],
 };
 
 function groundColor(x, z, time) {
@@ -58,8 +58,11 @@ function groundColor(x, z, time) {
   let c;
   if (d > 1.0 || h < 2) {
     const sparkle = 0.5 + 0.5 * Math.sin(x * 0.02 + z * 0.017 + time * 1.6);
+    const glitter = Math.pow(Math.max(0,
+      Math.sin(x * 0.011 - z * 0.023 + time * 2.2)), 6);
     c = mix(PALETTE.seaDeep, PALETTE.sea, 0.35 + sparkle * 0.4);
-    if (d < 1.06) c = mix(c, [92, 190, 196], 0.45);
+    c = mix(c, [255, 196, 120], glitter * 0.55);
+    if (d < 1.06) c = mix(c, [104, 204, 208], 0.45);
     return c;
   }
   const riverX = -500 + 760 * Math.sin(z * 0.00082);
@@ -141,7 +144,7 @@ function drawGround(ctx, state, time) {
     const rowH = 2 + Math.max(0, sy - hy) * 0.028;
     const below = Math.max(6, sy + rowH / 2 - hy);
     const fwd = Math.min(11500, (F * (state.alt + 26)) / below);
-    const fog = Math.min(0.42, Math.max(0, (fwd - 1600) / 8200));
+    const fog = Math.min(0.68, Math.max(0, (fwd - 1400) / 6200));
     const rollShift = Math.tan(-state.bank * 0.52) * (sy - H / 2);
     for (let i = 0; i < segments; i += 1) {
       const sx = (i / segments) * W;
@@ -184,6 +187,20 @@ function drawMountains(ctx, state) {
     ctx.moveTo(peak.x, peak.y); ctx.lineTo(right.x, base.y);
     ctx.lineTo(base.x + (right.x - base.x) * 0.25, base.y);
     ctx.closePath(); ctx.fill();
+    // Ridge facets: warm west face, cool east face, strata lines.
+    ctx.fillStyle = css(mix([196, 128, 104], [232, 150, 105], fog));
+    ctx.beginPath();
+    ctx.moveTo(left.x, base.y); ctx.lineTo(peak.x, peak.y);
+    ctx.lineTo(base.x - (base.x - left.x) * 0.2, base.y);
+    ctx.closePath(); ctx.fill();
+    ctx.strokeStyle = 'rgba(40,44,80,0.28)';
+    ctx.lineWidth = 2;
+    for (const t of [0.38, 0.58, 0.78]) {
+      ctx.beginPath();
+      ctx.moveTo(peak.x + (left.x - peak.x) * t, peak.y + (base.y - peak.y) * t);
+      ctx.lineTo(peak.x + (right.x - peak.x) * t, peak.y + (base.y - peak.y) * t);
+      ctx.stroke();
+    }
     // Snowcap.
     const capY = peak.y + (base.y - peak.y) * 0.2;
     const capL = peak.x + (left.x - peak.x) * 0.2;
@@ -385,12 +402,19 @@ function drawClouds(ctx, state) {
     if (!p || p.fwd < 750 || p.x < -520 || p.x > W + 520 || p.y < -160 || p.y > H + 120) continue;
     const wpx = Math.min(540, c.s * p.scale);
     if (wpx < 24) continue;
-    ctx.fillStyle = c.tone > 0.5 ? 'rgba(255,196,166,0.5)' : 'rgba(150,140,220,0.42)';
-    for (let k = 0; k < 5; k += 1) {
-      ctx.beginPath();
-      ctx.ellipse(p.x + (k - 2) * wpx * 0.24, p.y + Math.sin(k * 1.9 + c.tone * 9) * wpx * 0.045,
-        wpx * (0.3 - Math.abs(k - 2) * 0.045), wpx * 0.085, 0, 0, Math.PI * 2);
-      ctx.fill();
+    // Volume: cool shadow bellies first, warm lit tops offset up-left.
+    for (const layer of [0, 1]) {
+      ctx.fillStyle = layer === 0
+        ? 'rgba(96,88,168,0.42)'
+        : (c.tone > 0.5 ? 'rgba(255,206,172,0.55)' : 'rgba(196,188,240,0.48)');
+      for (let k = 0; k < 5; k += 1) {
+        ctx.beginPath();
+        ctx.ellipse(p.x + (k - 2) * wpx * 0.24 - layer * wpx * 0.03,
+          p.y + Math.sin(k * 1.9 + c.tone * 9) * wpx * 0.045
+            + (layer === 0 ? wpx * 0.05 : -wpx * 0.035),
+          wpx * (0.3 - Math.abs(k - 2) * 0.045), wpx * 0.085, 0, 0, Math.PI * 2);
+        ctx.fill();
+      }
     }
   }
 }
@@ -425,6 +449,16 @@ export function drawRings(ctx, state, time) {
       ctx.fillStyle = 'rgba(255,211,77,0.13)';
       ctx.fillRect(p.x - Math.max(3, radius * 0.05), p.y - radius * 2.4,
         Math.max(6, radius * 0.1), radius * 2.4);
+      // Sparkles orbiting the hoop so the target reads at any distance.
+      for (let k = 0; k < 14; k += 1) {
+        const a = time * 2.4 + (k / 14) * Math.PI * 2;
+        const tw = 0.45 + 0.55 * Math.abs(Math.sin(time * 5 + k * 1.7));
+        ctx.fillStyle = 'rgba(255,236,170,' + tw + ')';
+        ctx.beginPath();
+        ctx.arc(p.x + Math.cos(a) * radius, p.y + Math.sin(a) * radius,
+          Math.max(2, radius * 0.045), 0, Math.PI * 2);
+        ctx.fill();
+      }
       if (radius > 34) {
         ctx.fillStyle = '#fff3cf';
         ctx.font = '900 ' + Math.min(44, radius * 0.34) + 'px system-ui, sans-serif';

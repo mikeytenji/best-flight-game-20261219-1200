@@ -128,7 +128,52 @@ export function newFlight(courseIndex) {
     finished: '',
     takeoffGrace: 0,
     landingGrade: '',
+    fuel: 100,
+    fuelMax: 100,
+    hull: 100,
+    engineOut: false,
+    lowFuelWarned: false,
+    scrapeTimer: 0,
+    fuelBonus: 0,
+    hullBonus: 0,
   };
+}
+
+// Fuel burns with the square of throttle: full power drains the tank in
+// about three and a half minutes, an efficient cruise sips. Running dry
+// kills the engine and turns the sortie into a glide for the runway.
+export function burnFuel(state, dt) {
+  if (state.finished) return;
+  const burn = dt * (0.05 + 0.42 * state.throttle * state.throttle);
+  state.fuel = Math.max(0, state.fuel - burn);
+  if (state.fuel <= 22 && !state.lowFuelWarned && state.fuel > 0) {
+    state.lowFuelWarned = true;
+    state.message = 'LOW FUEL - ease the throttle, plan the landing.';
+    state.messageTimer = 6;
+  }
+  if (state.fuel <= 0 && !state.engineOut) {
+    state.engineOut = true;
+    state.throttle = 0;
+    state.message = 'ENGINE OUT - glide her home, nose down for speed.';
+    state.messageTimer = 7;
+  }
+}
+
+// Hull damage from hard touchdowns, scrapes and stall impacts. At zero
+// the airframe gives up; surviving damage costs score at delivery.
+export function applyHullDamage(state, amount, reason) {
+  if (amount <= 0 || state.finished) return false;
+  state.hull = Math.max(0, state.hull - amount);
+  state.message = reason + '  HULL ' + Math.round(state.hull) + '%';
+  state.messageTimer = 5;
+  spawnParticles(state, 26, 'rgba(255,150,80,0.95)', 130);
+  if (state.hull <= 0) {
+    state.finished = 'crash';
+    state.landingGrade = 'Hull failure - the post is soggy';
+    spawnParticles(state, 90, 'rgba(255,110,60,0.95)', 300);
+    return true;
+  }
+  return false;
 }
 
 export function nextRing(state) {
@@ -171,7 +216,9 @@ export function stepFlight(state, input, dt) {
     return 'timeout';
   }
 
-  state.throttle = Math.min(1, Math.max(0, state.throttle + input.throttle * dt * 0.55));
+  burnFuel(state, dt);
+  state.throttle = state.engineOut ? 0
+    : Math.min(1, Math.max(0, state.throttle + input.throttle * dt * 0.55));
   const targetPitch = input.pitch * PLANE.maxPitch;
   const targetBank = input.bank * PLANE.maxBank;
   state.pitch += (targetPitch - state.pitch) * Math.min(1, dt * 3.2);
@@ -180,7 +227,7 @@ export function stepFlight(state, input, dt) {
   const stalled = state.airborne && state.speedKt < PLANE.stallKt;
   if (stalled) state.pitch = Math.max(-0.5, state.pitch - dt * 0.7);
 
-  const thrustKt = state.throttle * PLANE.maxSpeedKt;
+  const thrustKt = state.engineOut ? 0 : state.throttle * PLANE.maxSpeedKt;
   const drag = 26 + Math.abs(state.pitch) * 30 + Math.abs(state.bank) * 16 + (input.brake ? 85 : 0);
   const gravityKt = -Math.sin(state.pitch) * 34;
   state.speedKt += ((thrustKt - state.speedKt) * 0.22 + gravityKt - (state.speedKt > 4 ? drag * 0.12 : 0)) * dt * 2.2;
@@ -215,12 +262,29 @@ export function stepFlight(state, input, dt) {
     if (state.alt * 3 > PLANE.ceilingFt) state.alt = PLANE.ceilingFt / 3;
   }
 
-  // Contrail / wake particles.
-  if (state.airborne && state.speedKt > 80 && Math.random() < 0.75) {
-    state.particles.push({
-      x: state.x, z: state.z, y: state.alt - 4,
-      vx: 0, vz: 0, vy: -3, life: 1.1, color: 'rgba(255,244,220,0.55)', size: 7,
-    });
+  // Twin wingtip contrails, brighter in a hard bank.
+  if (state.airborne && state.speedKt > 80 && Math.random() < 0.85) {
+    const px = Math.cos(state.heading);
+    const pz = Math.sin(state.heading);
+    for (const side of [-1, 1]) {
+      state.particles.push({
+        x: state.x + px * side * 46, z: state.z + pz * side * 46, y: state.alt - 4,
+        vx: 0, vz: 0, vy: -3, life: 1.25,
+        color: Math.abs(state.bank) > 0.45
+          ? 'rgba(255,250,235,0.8)' : 'rgba(255,244,220,0.5)', size: 7,
+      });
+    }
+  }
+  // Scraping rooftops, pines or a ridge at speed tears the hull.
+  state.scrapeTimer = Math.max(0, state.scrapeTimer - dt);
+  if (state.airborne && state.takeoffGrace <= 0 && state.scrapeTimer <= 0
+    && state.alt < ground + 16 && state.speedKt > 72 && state.vsFpm > -260
+    && Math.hypot(state.x - RUNWAY.x, state.z - RUNWAY.z) > 900) {
+    state.scrapeTimer = 0.9;
+    if (applyHullDamage(state, 9, 'SCRAPE! Climb - you are tearing the hull.')) {
+      return 'crash';
+    }
+    state.alt = ground + 20;
   }
   for (const p of state.particles) {
     p.x += p.vx * dt; p.z += p.vz * dt; p.y += p.vy * dt; p.life -= dt;
@@ -256,24 +320,59 @@ export function stepFlight(state, input, dt) {
     const aligned = Math.abs(((headingDeg(state) + 180) % 360) - 180) < 28
       || Math.abs(headingDeg(state) - 180) < 28;
     const gentle = state.vsFpm > -950 && state.speedKt < 128 && Math.abs(state.bank) < 0.42;
-    if (onRunway && aligned && gentle && state.ringIndex >= state.course.rings.length) {
+    // A survivable but sloppy arrival: hull damage instead of instant loss.
+    const survivable = state.vsFpm > -1650 && state.speedKt < 158
+      && Math.abs(state.bank) < 0.68;
+    const touchdownDamage = Math.round(
+      Math.max(0, (-state.vsFpm - 620) / 34)
+      + Math.max(0, state.speedKt - 104) * 0.55
+      + Math.max(0, Math.abs(state.bank) - 0.3) * 46
+      + (stalled ? 16 : 0));
+    if (onRunway && aligned && (gentle || survivable)
+      && state.ringIndex >= state.course.rings.length) {
+      if (!gentle && applyHullDamage(state, touchdownDamage,
+        stalled ? 'STALL IMPACT on the runway!' : 'HARD TOUCHDOWN!')) {
+        return 'crash';
+      }
       state.airborne = false;
       state.alt = ground + 6;
       const soft = state.vsFpm > -420 && state.speedKt < 98;
-      state.landingGrade = soft ? 'Butter-smooth landing' : 'Firm but safe landing';
-      state.score += soft ? 1500 : 900;
+      state.landingGrade = soft ? 'Butter-smooth landing'
+        : gentle ? 'Firm but safe landing' : 'Hard landing, hull bent';
+      state.score += soft ? 1500 : gentle ? 900 : 450;
       state.score += Math.round(Math.max(0, state.timeLeft) * 6);
+      state.fuelBonus = Math.round(state.fuel * 9);
+      state.hullBonus = Math.round(state.hull * 7);
+      state.score += state.fuelBonus + state.hullBonus;
       state.finished = 'win';
       spawnParticles(state, 70, 'rgba(140,255,190,0.95)', 220);
       return 'win';
     }
-    if (onRunway && aligned && gentle) {
+    if (onRunway && aligned && (gentle || survivable)) {
+      if (!gentle && applyHullDamage(state, touchdownDamage, 'HARD TOUCHDOWN!')) {
+        return 'crash';
+      }
       state.airborne = false;
       state.alt = ground + 6;
-      state.message = 'Touchdown. Rings still remain - take off again.';
-      state.messageTimer = 5;
+      if (gentle) {
+        state.message = 'Touchdown. Rings still remain - take off again.';
+        state.messageTimer = 5;
+      }
       return '';
     }
+    if (!onRunway && survivable && state.speedKt < 118 && !stalled
+      && ground > 2 && Math.abs(state.bank) < 0.5) {
+      // A rough field landing: heavy hull damage, but you can take off
+      // again if the airframe holds together.
+      if (applyHullDamage(state, 26 + touchdownDamage, 'FIELD LANDING - hull torn!')) {
+        return 'crash';
+      }
+      state.airborne = false;
+      state.alt = ground + 6;
+      state.speedKt = Math.min(state.speedKt, 40);
+      return '';
+    }
+    state.hull = 0;
     state.finished = 'crash';
     spawnParticles(state, 80, 'rgba(255,130,70,0.95)', 260);
     return 'crash';
